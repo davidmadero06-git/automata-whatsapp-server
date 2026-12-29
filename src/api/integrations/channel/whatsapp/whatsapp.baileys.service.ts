@@ -91,7 +91,6 @@ import ffmpegPath from '@ffmpeg-installer/ffmpeg';
 import { Boom } from '@hapi/boom';
 import { createId as cuid } from '@paralleldrive/cuid2';
 import { Instance, Message, Prisma } from '@prisma/client';
-import { recoverAppState } from '@utils/app-state-recovery';
 import { chatType } from '@utils/chat-type';
 import { createJid } from '@utils/createJid';
 import { describeCredsError } from '@utils/creds-store';
@@ -5365,13 +5364,13 @@ export class BaileysStartupService extends ChannelStartupService {
 
     try {
       if (data.action === 'add') {
-        await this.writeLabel(() => this.client.addChatLabel(chatJid, data.labelId));
+        await withLabelResync(this.client.authState.keys, () => this.client.addChatLabel(chatJid, data.labelId));
         await this.addLabel(data.labelId, this.instanceId, chatJid);
 
         return { numberJid: chatJid, labelId: data.labelId, add: true };
       }
       if (data.action === 'remove') {
-        await this.writeLabel(() => this.client.removeChatLabel(chatJid, data.labelId));
+        await withLabelResync(this.client.authState.keys, () => this.client.removeChatLabel(chatJid, data.labelId));
         await this.removeLabel(data.labelId, this.instanceId, chatJid);
 
         return { numberJid: chatJid, labelId: data.labelId, remove: true };
@@ -5379,13 +5378,6 @@ export class BaileysStartupService extends ChannelStartupService {
     } catch (error) {
       throw new BadRequestException(`Unable to ${data.action} label to chat`, error.toString());
     }
-  }
-
-  private async writeLabel(write: () => Promise<void>): Promise<void> {
-    await withLabelResync(this.client.authState.keys, write, async () => {
-      this.logger.warn('Asking the phone for a copy of the label collection');
-      await recoverAppState(this.client, 'regular');
-    });
   }
 
   // WhatsApp Business keys chat labels by the chat's LID, so a phone number is swapped for it when known.

@@ -8,29 +8,15 @@ const NOT_SYNCHRONIZED = 'app-state collection is not synchronized';
  *
  * The stored version can stop existing on WhatsApp's side (`item-not-found`), for example when the signal keys of an
  * earlier pairing outlive it. Baileys 7.3.1 keeps asking for that version, so every write would fail for good.
- *
- * When the snapshot can't be read either (`decryption failed`), `recover` fetches the collection from the phone.
  */
-export async function withLabelResync(
-  keys: SignalKeyStore,
-  write: () => Promise<void>,
-  recover: () => Promise<void>,
-): Promise<void> {
-  const attempt = async () => {
-    try {
-      await write();
-      return true;
-    } catch (error) {
-      if ((error as Error)?.message !== NOT_SYNCHRONIZED) {
-        throw error;
-      }
-      return false;
+export async function withLabelResync(keys: SignalKeyStore, write: () => Promise<void>): Promise<void> {
+  try {
+    await write();
+  } catch (error) {
+    if ((error as Error)?.message !== NOT_SYNCHRONIZED) {
+      throw error;
     }
-  };
-
-  if (await attempt()) return;
-  await keys.set({ 'app-state-sync-version': { regular: null } });
-  if (await attempt()) return;
-  await recover();
-  await write();
+    await keys.set({ 'app-state-sync-version': { regular: null } });
+    await write();
+  }
 }
