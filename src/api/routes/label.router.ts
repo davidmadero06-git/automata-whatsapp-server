@@ -1,8 +1,8 @@
 import { RouterBroker } from '@api/abstract/abstract.router';
-import { HandleLabelDto, LabelDto } from '@api/dto/label.dto';
+import { EditLabelDto, HandleLabelDto, LabelDto } from '@api/dto/label.dto';
 import { instanceSocketGuard } from '@api/guards/instance.guard';
 import { labelController } from '@api/server.module';
-import { handleLabelSchema } from '@validate/validate.schema';
+import { editLabelSchema, handleLabelSchema } from '@validate/validate.schema';
 import { RequestHandler, Router } from 'express';
 
 import { HttpStatus } from './index.router';
@@ -17,6 +17,16 @@ export class LabelRouter extends RouterBroker {
           schema: null,
           ClassRef: LabelDto,
           execute: (instance) => labelController.fetchLabels(instance),
+        });
+
+        return res.status(HttpStatus.OK).json(response);
+      })
+      .post(this.routerPath('editLabel'), ...guards, instanceSocketGuard, async (req, res) => {
+        const response = await this.dataValidate<EditLabelDto>({
+          request: req,
+          schema: editLabelSchema,
+          ClassRef: EditLabelDto,
+          execute: (instance, data) => labelController.editLabel(instance, data),
         });
 
         return res.status(HttpStatus.OK).json(response);

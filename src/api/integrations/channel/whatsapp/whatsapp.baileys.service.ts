@@ -31,7 +31,7 @@ import {
   GroupUpdateSettingDto,
 } from '@api/dto/group.dto';
 import { InstanceDto, SetPresenceDto } from '@api/dto/instance.dto';
-import { HandleLabelDto, LabelDto } from '@api/dto/label.dto';
+import { EditLabelDto, HandleLabelDto, LabelDto } from '@api/dto/label.dto';
 import {
   Button,
   ContactMessage,
@@ -2768,7 +2768,8 @@ export class BaileysStartupService extends ChannelStartupService {
         return;
       }
 
-      const labelName = label.name.replace(/[^\x20-\x7E]/g, '');
+      // Keep accents and emoji; only strip NUL, which Postgres rejects.
+      const labelName = label.name.split('\u0000').join('');
       if (!savedLabel || savedLabel.color !== `${label.color}` || savedLabel.name !== labelName) {
         if (this.configService.get<Database>('DATABASE').SAVE_DATA.LABELS) {
           const labelData = {
@@ -5304,6 +5305,48 @@ export class BaileysStartupService extends ChannelStartupService {
       id: label.labelId,
       predefinedId: label.predefinedId,
     }));
+  }
+
+  // Creates a label (no labelId), or renames, recolors or deletes an existing one.
+  public async editLabel(data: EditLabelDto) {
+    const labels = await this.prismaRepository.label.findMany({ where: { instanceId: this.instanceId } });
+    const saved = labels.find((label) => label.labelId === data.labelId);
+    if (data.labelId && !saved) {
+      throw new NotFoundException('Label not found');
+    }
+
+    if (data.delete && !data.labelId) {
+      throw new BadRequestException('labelId is required to delete a label');
+    }
+
+    // WhatsApp ids are numeric strings, and 1 to 5 belong to its predefined labels.
+    const labelId = data.labelId ?? String(Math.max(5, ...labels.map((label) => Number(label.labelId) || 0)) + 1);
+    const name = data.name ?? saved.name;
+    const color = data.color ?? Number(saved?.color ?? 0);
+    const deleted = data.delete === true;
+    const predefinedId = saved?.predefinedId ?? undefined;
+
+    try {
+      await this.client.addLabel('', {
+        id: labelId,
+        name,
+        color,
+        deleted,
+        predefinedId: predefinedId ? Number(predefinedId) : undefined,
+      });
+    } catch (error) {
+      throw new BadRequestException('Unable to edit label', error.toString());
+    }
+
+    const where = { labelId_instanceId: { labelId, instanceId: this.instanceId } };
+    if (deleted) {
+      await this.prismaRepository.label.deleteMany({ where: { labelId, instanceId: this.instanceId } });
+    } else {
+      const labelData = { labelId, instanceId: this.instanceId, name, color: `${color}`, predefinedId };
+      await this.prismaRepository.label.upsert({ where, update: labelData, create: labelData });
+    }
+
+    return { id: labelId, name, color: `${color}`, deleted };
   }
 
   public async handleLabel(data: HandleLabelDto) {
