@@ -95,6 +95,7 @@ import { chatType } from '@utils/chat-type';
 import { createJid } from '@utils/createJid';
 import { describeCredsError } from '@utils/creds-store';
 import { fetchLatestWaWebVersion } from '@utils/fetchLatestWaWebVersion';
+import { withLabelResync } from '@utils/label-resync';
 import { makeProxyAgent, makeSocketProxyOptions } from '@utils/makeProxyAgent';
 import { getOnWhatsappCache, saveOnWhatsappCache } from '@utils/onWhatsappCache';
 import { sendsReadReceipt } from '@utils/read-receipts';
@@ -5363,13 +5364,13 @@ export class BaileysStartupService extends ChannelStartupService {
 
     try {
       if (data.action === 'add') {
-        await this.client.addChatLabel(chatJid, data.labelId);
+        await withLabelResync(this.client.authState.keys, () => this.client.addChatLabel(chatJid, data.labelId));
         await this.addLabel(data.labelId, this.instanceId, chatJid);
 
         return { numberJid: chatJid, labelId: data.labelId, add: true };
       }
       if (data.action === 'remove') {
-        await this.client.removeChatLabel(chatJid, data.labelId);
+        await withLabelResync(this.client.authState.keys, () => this.client.removeChatLabel(chatJid, data.labelId));
         await this.removeLabel(data.labelId, this.instanceId, chatJid);
 
         return { numberJid: chatJid, labelId: data.labelId, remove: true };
