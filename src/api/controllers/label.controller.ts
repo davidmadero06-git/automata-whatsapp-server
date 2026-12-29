@@ -9,6 +9,10 @@ export class LabelController {
     return await this.waMonitor.waInstances[instanceName].fetchLabels();
   }
 
+  public async fetchChatLabels({ instanceName }: InstanceDto) {
+    return await this.waMonitor.waInstances[instanceName].fetchChatLabels();
+  }
+
   public async editLabel({ instanceName }: InstanceDto, data: EditLabelDto) {
     return await this.waMonitor.waInstances[instanceName].editLabel(data);
   }
