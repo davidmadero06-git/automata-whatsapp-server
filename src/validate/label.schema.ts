@@ -25,6 +25,18 @@ const numberDefinition: JSONSchema7Definition = {
   description: 'Invalid format',
 };
 
+export const editLabelSchema: JSONSchema7 = {
+  $id: v4(),
+  type: 'object',
+  properties: {
+    labelId: { type: 'string', minLength: 1 },
+    name: { type: 'string', minLength: 1, maxLength: 100 },
+    color: { type: 'integer', minimum: 0, maximum: 19 },
+    delete: { type: 'boolean' },
+  },
+  anyOf: [{ required: ['name'] }, { required: ['labelId', 'color'] }, { required: ['labelId', 'delete'] }],
+};
+
 export const handleLabelSchema: JSONSchema7 = {
   $id: v4(),
   type: 'object',
