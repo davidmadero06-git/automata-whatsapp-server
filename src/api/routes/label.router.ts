@@ -21,6 +21,16 @@ export class LabelRouter extends RouterBroker {
 
         return res.status(HttpStatus.OK).json(response);
       })
+      .get(this.routerPath('findChatLabels'), ...guards, async (req, res) => {
+        const response = await this.dataValidate<LabelDto>({
+          request: req,
+          schema: null,
+          ClassRef: LabelDto,
+          execute: (instance) => labelController.fetchChatLabels(instance),
+        });
+
+        return res.status(HttpStatus.OK).json(response);
+      })
       .post(this.routerPath('editLabel'), ...guards, instanceSocketGuard, async (req, res) => {
         const response = await this.dataValidate<EditLabelDto>({
           request: req,

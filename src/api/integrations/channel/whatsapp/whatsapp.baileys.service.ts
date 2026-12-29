@@ -5359,22 +5359,65 @@ export class BaileysStartupService extends ChannelStartupService {
       throw new NotFoundException('Number is not on WhatsApp');
     }
 
+    const chatJid = await this.labelChatJid(contact.jid);
+
     try {
       if (data.action === 'add') {
-        await this.client.addChatLabel(contact.jid, data.labelId);
-        await this.addLabel(data.labelId, this.instanceId, contact.jid);
+        await this.client.addChatLabel(chatJid, data.labelId);
+        await this.addLabel(data.labelId, this.instanceId, chatJid);
 
-        return { numberJid: contact.jid, labelId: data.labelId, add: true };
+        return { numberJid: chatJid, labelId: data.labelId, add: true };
       }
       if (data.action === 'remove') {
-        await this.client.removeChatLabel(contact.jid, data.labelId);
-        await this.removeLabel(data.labelId, this.instanceId, contact.jid);
+        await this.client.removeChatLabel(chatJid, data.labelId);
+        await this.removeLabel(data.labelId, this.instanceId, chatJid);
 
-        return { numberJid: contact.jid, labelId: data.labelId, remove: true };
+        return { numberJid: chatJid, labelId: data.labelId, remove: true };
       }
     } catch (error) {
       throw new BadRequestException(`Unable to ${data.action} label to chat`, error.toString());
     }
+  }
+
+  // WhatsApp Business keys chat labels by the chat's LID, so a phone number is swapped for it when known.
+  private async labelChatJid(jid: string): Promise<string> {
+    if (!jid.endsWith('@s.whatsapp.net')) {
+      return jid;
+    }
+
+    try {
+      const lid = await this.client.signalRepository.lidMapping.getLIDForPN(jid);
+      return lid ? jidNormalizedUser(lid) : jid;
+    } catch (error) {
+      this.logger.warn(`Unable to resolve the LID of ${jid}: ${error}`);
+      return jid;
+    }
+  }
+
+  // The chats that carry labels, with the phone number behind each LID when known.
+  public async fetchChatLabels() {
+    const chats = await this.prismaRepository.chat.findMany({
+      where: { instanceId: this.instanceId },
+      select: { remoteJid: true, labels: true },
+    });
+    const labeled = chats.filter((chat) => Array.isArray(chat.labels) && chat.labels.length > 0);
+
+    const phones = new Map<string, string>();
+    const lids = labeled.map((chat) => chat.remoteJid).filter((jid) => jid.endsWith('@lid'));
+    if (lids.length > 0) {
+      try {
+        const pairs = await this.client?.signalRepository?.lidMapping?.getPNsForLIDs(lids);
+        pairs?.forEach(({ lid, pn }) => phones.set(jidNormalizedUser(lid), jidNormalizedUser(pn)));
+      } catch (error) {
+        this.logger.warn(`Unable to resolve phone numbers for labeled chats: ${error}`);
+      }
+    }
+
+    return labeled.map((chat) => ({
+      remoteJid: chat.remoteJid,
+      phoneJid: phones.get(chat.remoteJid),
+      labels: chat.labels as string[],
+    }));
   }
 
   // Group
