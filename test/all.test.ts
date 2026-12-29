@@ -42,3 +42,4 @@ import './unread-tracking.test';
 import './exit-on-signal.test';
 import './connection-pacer.test';
 import './label-resync.test';
+import './app-state-recovery.test';
